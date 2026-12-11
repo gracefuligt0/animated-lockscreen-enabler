@@ -51,4 +51,4 @@ jobs:
           fi
           gh release create "$tag" dist/*.zip dist/*.sha256 \
             --target "$GITHUB_SHA" --title "Afterglow $version" \
-            --notes "Download the Windows ZIP, extract it, then right-click Afterglow.scr and choose Install. The ZIP includes setup and playback instructions."
+            --notes "Extract the Windows ZIP to a writable folder. Run AfterglowSync.exe to prepare an automatic Wallpaper Engine video loop. Win+L playback requires the separate Windhawk Lock Screen Live Wallpaper mod. See the included README for setup. Afterglow.scr is the optional idle screen saver."
