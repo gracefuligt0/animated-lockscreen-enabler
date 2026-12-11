@@ -23,6 +23,19 @@ $sources += $versionFile
 & $compiler @flags /target:winexe "/out:$out\Afterglow.scr" @sources
 if ($LASTEXITCODE) { throw 'Screen saver compilation failed.' }
 
+$syncSources = @(Get-ChildItem "$root\sync\*.cs" | ForEach-Object FullName)
+$syncSources += @("$root\src\VideoSource.cs", $versionFile)
+$syncFlags = $flags | Where-Object { $_ -notlike '/resource:*' }
+$syncFlags += "/resource:$root\sync\Sync.xaml,Sync.xaml"
+foreach ($name in 'System.Runtime', 'System.Runtime.WindowsRuntime', 'System.Runtime.InteropServices.WindowsRuntime') {
+    $syncFlags += "/reference:$framework\$name.dll"
+}
+foreach ($contract in 'Foundation', 'Storage', 'Media', 'Graphics', 'System') {
+    $syncFlags += "/reference:$env:WINDIR\System32\WinMetadata\Windows.$contract.winmd"
+}
+& $compiler @syncFlags /target:winexe "/out:$out\AfterglowSync.exe" @syncSources
+if ($LASTEXITCODE) { throw 'Sync compilation failed.' }
+
 if ($Test -or $MediaTest) {
     & $compiler @flags /target:exe /main:Afterglow.Tests "/out:$out\Tests.exe" @sources "$root\tests\Tests.cs"
     if ($LASTEXITCODE) { throw 'Test compilation failed.' }
@@ -30,11 +43,15 @@ if ($Test -or $MediaTest) {
     if ($MediaTest) { $arguments += '--media' }
     & "$out\Tests.exe" @arguments
     if ($LASTEXITCODE) { throw 'Tests failed.' }
+    & $compiler @syncFlags /target:exe /main:Afterglow.Sync.SyncTests "/out:$out\SyncTests.exe" @syncSources "$root\src\Landscape.cs" "$root\tests\SyncTests.cs"
+    if ($LASTEXITCODE) { throw 'Sync test compilation failed.' }
+    & "$out\SyncTests.exe" @arguments
+    if ($LASTEXITCODE) { throw 'Sync tests failed.' }
 }
 
 if ($Package) {
     $archive = "$out\Afterglow-$version-windows.zip"
-    Compress-Archive -LiteralPath "$out\Afterglow.scr", "$root\README.md" -DestinationPath $archive -Force
+    Compress-Archive -LiteralPath "$out\AfterglowSync.exe", "$out\Afterglow.scr", "$root\README.md" -DestinationPath $archive -Force
     $hash = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
     "$hash  $(Split-Path $archive -Leaf)" | Set-Content "$archive.sha256" -Encoding ASCII
     Write-Output $archive
